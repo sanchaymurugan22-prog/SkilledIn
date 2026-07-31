@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Production build
+dist/
+dist-ssr/
+
+# Local Environment & Logs
+.env
+.env.local
+*.log
+.DS_Store
+.firebase/
