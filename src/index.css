@@ -117,6 +117,15 @@ html, body {
   padding: 2.5rem 1.5rem;
 }
 
+.app-container.dashboard-view {
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
 .app-container > .splash-container,
 .app-container > .auth-card {
   margin: auto;

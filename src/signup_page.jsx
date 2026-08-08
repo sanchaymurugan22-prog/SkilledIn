@@ -75,6 +75,7 @@ export default function SignupPage({ onNavigateToLogin, onSignupSuccess }) {
           fullName,
           phoneNumber,
           email,
+          status: 'Unverified',
           createdAt: serverTimestamp()
         };
         userProfileData = {
@@ -83,6 +84,7 @@ export default function SignupPage({ onNavigateToLogin, onSignupSuccess }) {
           phoneNumber,
           email,
           role: 'jobseeker',
+          status: 'Unverified',
           createdAt: new Date().toISOString()
         };
       }

@@ -134,6 +134,7 @@ export default function App() {
     } catch (err) {
       console.error('Sign out error:', err);
     }
+    localStorage.removeItem('skilledin_remember_me');
     setUser(null);
     setUserProfile(null);
     setCurrentPage('login');
@@ -154,7 +155,7 @@ export default function App() {
         <div className="ambient-blob blob-3"></div>
       </div>
 
-      <div className="app-container">
+      <div className={`app-container ${currentPage === 'dashboard' ? 'dashboard-view' : ''}`}>
         {currentPage === 'splash' && (
           <SplashScreen onFinish={handleSplashFinish} />
         )}

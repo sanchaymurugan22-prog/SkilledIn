@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle } from 'lucide-react';
-import { auth, signInWithEmailAndPassword } from './firebase';
+import { auth, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence } from './firebase';
 
 export default function LoginPage({ onNavigateToSignup, onLoginSuccess }) {
   const [email, setEmail] = useState('');
@@ -22,6 +22,11 @@ export default function LoginPage({ onNavigateToSignup, onLoginSuccess }) {
     setIsLoading(true);
 
     try {
+      // Set session persistence based on Remember Me checkbox
+      const mode = rememberMe ? browserLocalPersistence : browserSessionPersistence;
+      await setPersistence(auth, mode);
+      localStorage.setItem('skilledin_remember_me', rememberMe ? 'true' : 'false');
+
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       setIsLoading(false);
