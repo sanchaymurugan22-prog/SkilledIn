@@ -4,7 +4,8 @@ import LoginPage from './login_page';
 import SignupPage from './signup_page';
 import JobseekerMain from './jobseeker_main';
 import RecruiterMain from './recruiter_main';
-import { auth, db, onAuthStateChanged, signOut, doc, getDoc } from './firebase';
+import { auth, db, onAuthStateChanged, signOut, doc, getDoc, deleteDoc, deleteUser } from './firebase';
+import { clearDeletedUserData } from './utils/userCleanup';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState('splash');
@@ -54,9 +55,10 @@ export default function App() {
           }
         }
         
-        // Navigate to main role dashboard if not on splash
+        // Navigate to main role dashboard if splash is done
         if (currentPage !== 'splash') {
           setCurrentPage('dashboard');
+          window.history.replaceState({ page: 'dashboard', view: 'main' }, '', '#dashboard');
         }
       } else {
         setUser(null);
@@ -73,7 +75,16 @@ export default function App() {
   // Sync with browser history popstate (Browser main back / forward button)
   useEffect(() => {
     const handlePopState = (event) => {
-      if (event.state && event.state.page) {
+      const activeUser = user || auth.currentUser;
+      if (activeUser) {
+        setCurrentPage('dashboard');
+        if (!event.state || event.state.page === 'login' || event.state.page === 'signup') {
+          window.history.replaceState({ page: 'dashboard', view: 'main' }, '', '#dashboard');
+        }
+        return;
+      }
+
+      if (event.state && event.state.page && ['splash', 'login', 'signup', 'dashboard'].includes(event.state.page)) {
         setCurrentPage(event.state.page);
       } else {
         const hash = window.location.hash.replace('#', '');
@@ -93,13 +104,15 @@ export default function App() {
     return () => {
       window.removeEventListener('popstate', handlePopState);
     };
-  }, []);
+  }, [user]);
 
   // When Splash Screen finishes after 3 seconds
   const handleSplashFinish = () => {
-    if (user) {
+    const activeUser = user || auth.currentUser;
+    if (activeUser) {
+      if (!user) setUser(activeUser);
       setCurrentPage('dashboard');
-      window.history.replaceState({ page: 'dashboard' }, '', '#dashboard');
+      window.history.replaceState({ page: 'dashboard', view: 'main' }, '', '#dashboard');
     } else {
       setCurrentPage('login');
       window.history.replaceState({ page: 'login' }, '', '#login');
@@ -125,7 +138,7 @@ export default function App() {
   const handleLoginSuccess = (firebaseUser) => {
     setUser(firebaseUser);
     setCurrentPage('dashboard');
-    window.history.pushState({ page: 'dashboard' }, '', '#dashboard');
+    window.history.replaceState({ page: 'dashboard', view: 'main' }, '', '#dashboard');
   };
 
   const handleLogout = async () => {
@@ -138,13 +151,51 @@ export default function App() {
     setUser(null);
     setUserProfile(null);
     setCurrentPage('login');
-    window.history.pushState({ page: 'login' }, '', '#login');
+    window.history.replaceState({ page: 'login' }, '', '#login');
+  };
+
+  const handleDeleteAccount = async () => {
+    const activeUser = user || auth.currentUser;
+    if (!activeUser) return;
+    const uid = activeUser.uid;
+    const email = activeUser.email;
+
+    try {
+      try {
+        await deleteDoc(doc(db, 'jobseekers', uid));
+      } catch (e) {}
+      try {
+        await deleteDoc(doc(db, 'recruiters', uid));
+      } catch (e) {}
+
+      clearDeletedUserData(uid, email);
+
+      try {
+        await deleteUser(activeUser);
+      } catch (e) {
+        console.warn('Firebase user delete note:', e);
+        try {
+          await signOut(auth);
+        } catch (sErr) {}
+      }
+    } catch (err) {
+      console.warn('Delete account error:', err);
+      clearDeletedUserData(uid, email);
+    }
+
+    localStorage.removeItem('skilledin_remember_me');
+    setUser(null);
+    setUserProfile(null);
+    setCurrentPage('signup');
+    window.history.replaceState({ page: 'signup' }, '', '#signup');
   };
 
   const handleReplaySplash = () => {
     setCurrentPage('splash');
     window.history.pushState({ page: 'splash' }, '', '#splash');
   };
+
+  const activeUser = user || auth.currentUser;
 
   return (
     <>
@@ -155,44 +206,55 @@ export default function App() {
         <div className="ambient-blob blob-3"></div>
       </div>
 
-      <div className={`app-container ${currentPage === 'dashboard' ? 'dashboard-view' : ''}`}>
+      <div className={`app-container ${currentPage === 'dashboard' || activeUser ? 'dashboard-view' : ''}`}>
         {currentPage === 'splash' && (
           <SplashScreen onFinish={handleSplashFinish} />
         )}
 
-        {currentPage === 'login' && (
-          <LoginPage
-            onNavigateToSignup={handleNavigateToSignup}
-            onLoginSuccess={handleLoginSuccess}
-          />
-        )}
-
-        {currentPage === 'signup' && (
-          <SignupPage
-            onNavigateToLogin={handleNavigateToLogin}
-            onSignupSuccess={() => {
-              setCurrentPage('login');
-              window.history.pushState({ page: 'login' }, '', '#login');
-            }}
-          />
-        )}
-
-        {currentPage === 'dashboard' && (
+        {currentPage !== 'splash' && activeUser && (
           userProfile?.role === 'recruiter' ? (
             <RecruiterMain
-              user={user}
+              user={activeUser}
               userProfile={userProfile}
               onLogout={handleLogout}
+              onDeleteAccount={handleDeleteAccount}
               onReplaySplash={handleReplaySplash}
             />
           ) : (
             <JobseekerMain
-              user={user}
+              user={activeUser}
               userProfile={userProfile}
               onLogout={handleLogout}
+              onDeleteAccount={handleDeleteAccount}
               onReplaySplash={handleReplaySplash}
             />
           )
+        )}
+
+        {currentPage !== 'splash' && !activeUser && currentPage === 'signup' && (
+          <SignupPage
+            onNavigateToLogin={handleNavigateToLogin}
+            onSignupSuccess={(profileData) => {
+              // Google sign-up completes with a live Firebase user already authenticated
+              const currentUser = auth.currentUser;
+              if (currentUser) {
+                setUser(currentUser);
+                if (profileData) setUserProfile(profileData);
+                setCurrentPage('dashboard');
+                window.history.replaceState({ page: 'dashboard', view: 'main' }, '', '#dashboard');
+              } else {
+                setCurrentPage('login');
+                window.history.pushState({ page: 'login' }, '', '#login');
+              }
+            }}
+          />
+        )}
+
+        {currentPage !== 'splash' && !activeUser && currentPage !== 'signup' && (
+          <LoginPage
+            onNavigateToSignup={handleNavigateToSignup}
+            onLoginSuccess={handleLoginSuccess}
+          />
         )}
       </div>
     </>

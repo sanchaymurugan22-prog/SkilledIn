@@ -7,15 +7,19 @@ import {
   signOut, 
   onAuthStateChanged,
   updateProfile,
+  deleteUser,
   setPersistence,
   browserLocalPersistence,
-  browserSessionPersistence
+  browserSessionPersistence,
+  GoogleAuthProvider,
+  signInWithPopup
 } from 'firebase/auth';
 import { 
   getFirestore, 
   doc, 
   setDoc, 
   getDoc,
+  deleteDoc,
   serverTimestamp 
 } from 'firebase/firestore';
 
@@ -45,6 +49,9 @@ isSupported().then((supported) => {
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 
+// Google Auth Provider instance
+export const googleProvider = new GoogleAuthProvider();
+
 export { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -54,9 +61,13 @@ export {
   setPersistence,
   browserLocalPersistence,
   browserSessionPersistence,
+  GoogleAuthProvider,
+  signInWithPopup,
   doc, 
   setDoc, 
   getDoc,
+  deleteDoc,
+  deleteUser,
   serverTimestamp 
 };
 
